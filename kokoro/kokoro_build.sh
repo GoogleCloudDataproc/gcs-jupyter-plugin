@@ -17,6 +17,7 @@ set -euo pipefail
 # in the job configuration.
 
 export PATH="$HOME/.local/bin:$PATH"
+export PIP_NO_CACHE_DIR=1
 
 # configure gcloud
 gcloud config set project dataproc-kokoro-tests
@@ -29,7 +30,7 @@ sudo apt-get --assume-yes --no-install-recommends install python3 python3-pip no
 # Install latest jupyter lab and build.
 python3 -m venv latest
 source latest/bin/activate
-pip install jupyterlab build
+pip install "jupyterlab>=4.0.0,<4.6.0" build
 
 # Navigate to repo.
 cd "${KOKORO_ARTIFACTS_DIR}/github/gcs-jupyter-plugin"
