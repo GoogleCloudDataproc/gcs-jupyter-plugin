@@ -26,6 +26,7 @@ import { CloudStorageLoggingService, LOG_LEVEL } from './utils/loggingService';
 import { GcsBrowserWidget } from './gcs/gcsBrowserWidget';
 import { IDocumentManager } from '@jupyterlab/docmanager';
 import {
+  FileBrowser,
   IDefaultFileBrowser,
   IFileBrowserFactory
 } from '@jupyterlab/filebrowser';
@@ -94,9 +95,27 @@ const plugin: JupyterFrontEndPlugin<void> = {
     panelGcs.title.className = 'panel-icons-custom-style';
     panelGcs.addWidget(gcsBrowserWidget);
 
+    // Makes the browser the current widget of the shared file browser tracker,
+    // which decides where the launcher creates new notebooks. Toggling the
+    // filter does this through focus(), but focus() fires no focus event while
+    // the page is not focused (for example a tab loaded in the background), so
+    // also send the focus event that the tracker listens for.
+    const setCurrentBrowser = (browser: FileBrowser) => {
+      browser.showFileFilter = true;
+      browser.showFileFilter = false;
+      browser.node.dispatchEvent(new FocusEvent('focus'));
+    };
+
+    // Sets the file system context from the panel shown in the left sidebar.
+    const onLeftPanelChanged = (caption: string | null) => {
+      gcsDrive.selected_panel = caption;
+      setCurrentBrowser(
+        caption === GCS_PLUGIN_TITLE ? gcsBrowserWidget.browser : defaultBrowser
+      );
+    };
+
     defaultBrowser.model.restored.then(() => {
-      defaultBrowser.showFileFilter = true;
-      defaultBrowser.showFileFilter = false;
+      setCurrentBrowser(defaultBrowser);
     });
 
     onThemeChanged();
@@ -122,20 +141,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
         const shellAny = app.shell as any;
 
-        if (shellAny?._leftHandler?._sideBar?.currentChanged) {
-          shellAny._leftHandler._sideBar.currentChanged.connect(
-            (sender: any, args: any) => {
-              if (args.currentTitle._caption === GCS_PLUGIN_TITLE) {
-                gcsDrive.selected_panel = args.currentTitle._caption;
-                gcsBrowserWidget.browser.showFileFilter = true;
-                gcsBrowserWidget.browser.showFileFilter = false;
-              } else {
-                gcsDrive.selected_panel = args.currentTitle._caption;
-                defaultBrowser.showFileFilter = true;
-                defaultBrowser.showFileFilter = false;
-              }
-            }
-          );
+        const sideBar = shellAny?._leftHandler?._sideBar;
+        if (sideBar?.currentChanged) {
+          sideBar.currentChanged.connect((sender: any, args: any) => {
+            // currentTitle is null when the left sidebar is collapsed.
+            onLeftPanelChanged(args.currentTitle?.caption ?? null);
+          });
         }
       })
       .catch(error => {
