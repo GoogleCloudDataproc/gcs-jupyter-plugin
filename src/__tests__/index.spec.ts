@@ -59,8 +59,8 @@ jest.mock('../utils/loggingService', () => ({
 }));
 
 /**
- * File browser stand-in. Its filter toggle does not move DOM focus, like
- * focus() in a page that is not focused (for example a background tab).
+ * File browser stand-in. Nothing in it moves DOM focus, like focus() in a page
+ * that is not focused (for example a background tab).
  */
 class FakeBrowser extends Widget {
   constructor(id: string) {
@@ -163,5 +163,19 @@ describe('gcs-jupyter-plugin activation', () => {
     expect(tracker.currentWidget?.id).toBe('filebrowser');
     expect(gcsDrive.selected_panel).toBeNull();
     consoleError.mockRestore();
+  });
+
+  it('leaves an open file filter open when the sidebar panel changes', async () => {
+    restored.resolve();
+    await flushPromises();
+    defaultBrowser.showFileFilter = true;
+
+    sideBar.currentChanged.emit({
+      currentTitle: { caption: GCS_PLUGIN_TITLE }
+    });
+    sideBar.currentChanged.emit({ currentTitle: { caption: 'File Browser' } });
+
+    expect(defaultBrowser.showFileFilter).toBe(true);
+    expect(tracker.currentWidget?.id).toBe('filebrowser');
   });
 });

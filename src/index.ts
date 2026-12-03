@@ -96,13 +96,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
     panelGcs.addWidget(gcsBrowserWidget);
 
     // Makes the browser the current widget of the shared file browser tracker,
-    // which decides where the launcher creates new notebooks. Toggling the
-    // filter does this through focus(), but focus() fires no focus event while
-    // the page is not focused (for example a tab loaded in the background), so
-    // also send the focus event that the tracker listens for.
+    // which decides where the launcher creates new notebooks. The tracker
+    // follows focus events, so send it one directly. Moving DOM focus instead
+    // fires no focus event while the page is not focused (for example a tab
+    // loaded in the background), and it would take focus away from the user.
     const setCurrentBrowser = (browser: FileBrowser) => {
-      browser.showFileFilter = true;
-      browser.showFileFilter = false;
       browser.node.dispatchEvent(new FocusEvent('focus'));
     };
 
@@ -122,7 +120,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     app.shell.add(panelGcs, 'left', { rank: 1002 });
     CloudStorageLoggingService.log('Cloud storage is enabled', LOG_LEVEL.INFO);
 
-    // Filter enabling and disabling when left sidebar changes to streamline notebook creation from launcher.
+    // Follows the left sidebar panel to choose where the launcher creates notebooks.
     app.restored
       .then(async () => {
         try {
